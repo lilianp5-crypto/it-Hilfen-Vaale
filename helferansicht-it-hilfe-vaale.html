@@ -1,0 +1,200 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IT-Hilfe Vaale – Helferansicht</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #22c55e;
+      --border: #334155;
+      --warn: #f59e0b;
+      --err: #f87171;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+    }
+    h1 { margin: 0 0 6px; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); margin: 0 0 20px; font-size: 0.95rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    .row {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      align-items: center;
+    }
+    input, button {
+      padding: 10px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 0.95rem;
+    }
+    button {
+      background: var(--accent);
+      color: #052e16;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: #334155;
+      color: var(--text);
+    }
+    ul {
+      list-style: none;
+      padding: 0;
+      margin: 10px 0 0;
+    }
+    li {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 10px 12px;
+      margin-bottom: 8px;
+      font-size: 0.92rem;
+    }
+    .msg { margin-top: 10px; font-size: 0.9rem; color: var(--warn); }
+    .err { color: var(--err); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>IT-Hilfe Vaale – Helferbereich</h1>
+    <p class="subtitle">Übersicht über belegte Zeitfenster, Sperrzeiten und Tickets.</p>
+
+    <div class="card">
+      <strong>Helfer-Zugang (PIN)</strong>
+      <div class="row" style="margin-top: 10px;">
+        <input id="pinInput" type="password" placeholder="Helfer-PIN eingeben" />
+        <button id="unlockBtn" type="button">Freischalten</button>
+      </div>
+      <div class="msg" id="pinMsg">Solange die PIN nicht eingegeben ist, bleiben sensible Details ausgeblendet.</div>
+    </div>
+
+    <div id="helperContent" style="display: none;">
+      <div class="card">
+        <div class="row" style="justify-content: space-between;">
+          <strong>Belegte Zeitfenster (<code>bookedSlots</code>)</strong>
+          <button id="refreshBtn" type="button" class="secondary">Aktualisieren</button>
+        </div>
+        <ul id="slotsList"></ul>
+      </div>
+
+      <div class="card">
+        <strong>Gesperrte Zeiträume (<code>blockedPeriods</code>)</strong>
+        <ul id="blockedList"></ul>
+      </div>
+
+      <div class="card">
+        <strong>Tickets & Buchungen (<code>tickets</code> / <code>bookings</code>)</strong>
+        <div class="msg" id="ticketsMsg">
+          Hinweis: Wenn <code>tickets</code> und <code>bookings</code> in den Firestore-Regeln auf <code>false</code> stehen, werden diese Sammlungen ohne Firebase-Auth blockiert.
+        </div>
+        <ul id="ticketsList"></ul>
+      </div>
+    </div>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import {
+      getFirestore,
+      collection,
+      getDocs
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDLZ_RCyvd4XP3qwurX0WFc6Jotxb_-RK8",
+      authDomain: "it-hilfe-vaale.firebaseapp.com",
+      projectId: "it-hilfe-vaale",
+      storageBucket: "it-hilfe-vaale.firebasestorage.app",
+      messagingSenderId: "",
+      appId: ""
+    };
+
+    const HELPER_PIN = "1234"; // Bei Bedarf anpassen
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const pinInput = document.getElementById("pinInput");
+    const unlockBtn = document.getElementById("unlockBtn");
+    const pinMsg = document.getElementById("pinMsg");
+    const helperContent = document.getElementById("helperContent");
+    const refreshBtn = document.getElementById("refreshBtn");
+    const slotsList = document.getElementById("slotsList");
+    const blockedList = document.getElementById("blockedList");
+    const ticketsList = document.getElementById("ticketsList");
+    const ticketsMsg = document.getElementById("ticketsMsg");
+
+    function renderList(el, docs, emptyText) {
+      el.innerHTML = "";
+      if (docs.length === 0) {
+        el.innerHTML = `<li>${emptyText}</li>`;
+        return;
+      }
+      docs.forEach(doc => {
+        const li = document.createElement("li");
+        li.textContent = JSON.stringify({ id: doc.id, ...doc.data() });
+        el.appendChild(li);
+      });
+    }
+
+    async function loadAllData() {
+      try {
+        const [slotsSnap, blockedSnap] = await Promise.all([
+          getDocs(collection(db, "bookedSlots")),
+          getDocs(collection(db, "blockedPeriods"))
+        ]);
+        renderList(slotsList, slotsSnap.docs, "Keine belegten Zeitfenster vorhanden.");
+        renderList(blockedList, blockedSnap.docs, "Keine Sperrzeiten eingetragen.");
+      } catch (err) {
+        slotsList.innerHTML = `<li class="err">${err.message}</li>`;
+      }
+
+      try {
+        const ticketsSnap = await getDocs(collection(db, "tickets"));
+        ticketsMsg.textContent = "Tickets erfolgreich aus Firestore geladen:";
+        renderList(ticketsList, ticketsSnap.docs, "Keine Tickets vorhanden.");
+      } catch (err) {
+        ticketsMsg.innerHTML = `<span class="err">Tickets gesperrt (${err.message}) – passt zu deinen aktuellen Firestore-Regeln.</span>`;
+        ticketsList.innerHTML = "";
+      }
+    }
+
+    unlockBtn.addEventListener("click", () => {
+      if (pinInput.value.trim() === HELPER_PIN) {
+        pinMsg.textContent = "Helferansicht freigeschaltet.";
+        helperContent.style.display = "block";
+        loadAllData();
+      } else {
+        pinMsg.innerHTML = `<span class="err">Falsche PIN.</span>`;
+      }
+    });
+
+    refreshBtn.addEventListener("click", loadAllData);
+  </script>
+</body>
+</html>

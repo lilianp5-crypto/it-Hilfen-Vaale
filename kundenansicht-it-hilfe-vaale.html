@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>IT-Hilfe Vaale – Termin & Ticket</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent-hover: #0ea5e9;
+      --border: #334155;
+      --danger: #f87171;
+      --ok: #4ade80;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 20px;
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 640px;
+      margin: 0 auto;
+    }
+    h1 { margin: 0 0 6px; font-size: 1.6rem; }
+    .subtitle { color: var(--muted); margin: 0 0 20px; font-size: 0.95rem; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 18px;
+      margin-bottom: 16px;
+    }
+    label {
+      display: block;
+      margin-top: 12px;
+      margin-bottom: 6px;
+      font-weight: 600;
+      font-size: 0.9rem;
+    }
+    input, select, textarea, button {
+      width: 100%;
+      padding: 11px 12px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      color: var(--text);
+      font-size: 1rem;
+    }
+    textarea { min-height: 90px; resize: vertical; }
+    button {
+      margin-top: 16px;
+      background: var(--accent);
+      color: #082f49;
+      font-weight: 700;
+      border: none;
+      cursor: pointer;
+    }
+    button:hover { background: var(--accent-hover); }
+    button:disabled { opacity: 0.5; cursor: not-allowed; }
+    .status {
+      margin-top: 12px;
+      padding: 10px 12px;
+      border-radius: 10px;
+      font-size: 0.9rem;
+      display: none;
+    }
+    .status.ok { display: block; background: rgba(74, 222, 128, 0.14); color: var(--ok); }
+    .status.err { display: block; background: rgba(248, 113, 113, 0.14); color: var(--danger); }
+    .info-box { font-size: 0.88rem; color: var(--muted); }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <h1>IT-Hilfe Vaale</h1>
+    <p class="subtitle">Schnelle Unterstützung bei Handy, Tablet, WLAN oder PC in Vaale.</p>
+
+    <div class="card info-box" id="statusBar">
+      Verbinde mit Firestore (<code>eur3</code>)…
+    </div>
+
+    <form class="card" id="ticketForm">
+      <label for="name">Dein Name</label>
+      <input id="name" name="name" type="text" required placeholder="z. B. Max Mustermann" />
+
+      <label for="contact">Telefon oder E-Mail (für Rückfragen)</label>
+      <input id="contact" name="contact" type="text" required placeholder="z. B. 0170 ... oder name@beispiel.de" />
+
+      <label for="date">Wunschdatum</label>
+      <input id="date" name="date" type="date" required />
+
+      <label for="slot">Zeitfenster</label>
+      <select id="slot" name="slot" required>
+        <option value="">Bitte zuerst ein Datum wählen…</option>
+        <option value="15:00 - 16:00">15:00 - 16:00</option>
+        <option value="16:00 - 17:00">16:00 - 17:00</option>
+        <option value="17:00 - 18:00">17:00 - 18:00</option>
+      </select>
+
+      <label for="device">Gerät / Thema</label>
+      <input id="device" name="device" type="text" required placeholder="z. B. iPhone, Android, FRITZ!Box, Laptop" />
+
+      <label for="description">Was ist das Problem?</label>
+      <textarea id="description" name="description" required placeholder="Beschreibe kurz, was nicht klappt…"></textarea>
+
+      <button type="submit" id="submitBtn">Anfrage absenden</button>
+      <div class="status" id="formStatus"></div>
+    </form>
+  </div>
+
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
+    import {
+      getFirestore,
+      collection,
+      getDocs,
+      addDoc,
+      serverTimestamp
+    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+
+    const firebaseConfig = {
+      apiKey: "AIzaSyDLZ_RCyvd4XP3qwurX0WFc6Jotxb_-RK8",
+      authDomain: "it-hilfe-vaale.firebaseapp.com",
+      projectId: "it-hilfe-vaale",
+      storageBucket: "it-hilfe-vaale.firebasestorage.app",
+      messagingSenderId: "",
+      appId: ""
+    };
+
+    const app = initializeApp(firebaseConfig);
+    const db = getFirestore(app);
+
+    const statusBar = document.getElementById("statusBar");
+    const dateInput = document.getElementById("date");
+    const slotSelect = document.getElementById("slot");
+    const form = document.getElementById("ticketForm");
+    const submitBtn = document.getElementById("submitBtn");
+    const formStatus = document.getElementById("formStatus");
+
+    let blockedPeriods = [];
+    let bookedSlots = [];
+
+    function showFormMessage(msg, isError = false) {
+      formStatus.textContent = msg;
+      formStatus.className = "status " + (isError ? "err" : "ok");
+    }
+
+    async function loadAvailability() {
+      try {
+        const [blockedSnap, bookedSnap] = await Promise.all([
+          getDocs(collection(db, "blockedPeriods")),
+          getDocs(collection(db, "bookedSlots"))
+        ]);
+        blockedPeriods = blockedSnap.docs.map(d => d.data());
+        bookedSlots = bookedSnap.docs.map(d => d.data());
+        statusBar.innerHTML =
+          `Verbunden mit <strong>it-hilfe-vaale</strong> · Gesperrte Einträge: <strong>${blockedPeriods.length}</strong> · Belegte Slots: <strong>${bookedSlots.length}</strong>`;
+      } catch (err) {
+        console.error(err);
+        statusBar.innerHTML = `Hinweis beim Laden der Verfügbarkeit: <code>${err.message}</code>`;
+      }
+    }
+
+    function updateSlotsForDate() {
+      const chosenDate = dateInput.value;
+      const allSlots = ["15:00 - 16:00", "16:00 - 17:00", "17:00 - 18:00"];
+      slotSelect.innerHTML = "";
+
+      if (!chosenDate) {
+        slotSelect.innerHTML = `<option value="">Bitte zuerst ein Datum wählen…</option>`;
+        return;
+      }
+
+      const isBlockedDay = blockedPeriods.some(p => p.date === chosenDate || (p.startDate && p.endDate && chosenDate >= p.startDate && chosenDate <= p.endDate));
+      if (isBlockedDay) {
+        slotSelect.innerHTML = `<option value="">An diesem Tag sind keine Termine verfügbar</option>`;
+        return;
+      }
+
+      const taken = new Set(
+        bookedSlots.filter(s => s.date === chosenDate).map(s => s.slot)
+      );
+
+      const available = allSlots.filter(s => !taken.has(s));
+      if (available.length === 0) {
+        slotSelect.innerHTML = `<option value="">Alle Zeitfenster an diesem Tag sind belegt</option>`;
+        return;
+      }
+
+      available.forEach(s => {
+        const opt = document.createElement("option");
+        opt.value = s;
+        opt.textContent = s;
+        slotSelect.appendChild(opt);
+      });
+    }
+
+    dateInput.addEventListener("change", updateSlotsForDate);
+
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const name = document.getElementById("name").value.trim();
+      const contact = document.getElementById("contact").value.trim();
+      const date = dateInput.value;
+      const slot = slotSelect.value;
+      const device = document.getElementById("device").value.trim();
+      const description = document.getElementById("description").value.trim();
+
+      if (!date || !slot) {
+        showFormMessage("Bitte wähle ein gültiges Datum und Zeitfenster aus.", true);
+        return;
+      }
+
+      submitBtn.disabled = true;
+      try {
+        await addDoc(collection(db, "bookedSlots"), {
+          date,
+          slot,
+          createdAt: serverTimestamp()
+        });
+
+        try {
+          await addDoc(collection(db, "tickets"), {
+            name,
+            contact,
+            date,
+            slot,
+            device,
+            description,
+            status: "neu",
+            createdAt: serverTimestamp()
+          });
+          await addDoc(collection(db, "bookings"), {
+            name,
+            contact,
+            date,
+            slot,
+            createdAt: serverTimestamp()
+          });
+          showFormMessage("Dein Zeitfenster wurde reserviert und deine Anfrage gespeichert.");
+        } catch (privErr) {
+          console.warn("Tickets/Bookings durch Regeln geschützt:", privErr);
+          showFormMessage("Zeitfenster (bookedSlots) wurde in Firestore eingetragen. Hinweis: tickets/bookings sind in den Regeln aktuell gesperrt.");
+        }
+
+        form.reset();
+        await loadAvailability();
+        updateSlotsForDate();
+      } catch (err) {
+        console.error(err);
+        showFormMessage("Fehler beim Speichern: " + err.message, true);
+      } finally {
+        submitBtn.disabled = false;
+      }
+    });
+
+    loadAvailability();
+  </script>
+</body>
+</html>
