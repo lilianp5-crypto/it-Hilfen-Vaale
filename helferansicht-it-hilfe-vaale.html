@@ -3,127 +3,85 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>IT-Hilfe Vaale – Helferansicht</title>
+  <title>IT-Hilfe Vaale – Helferbereich</title>
   <style>
-    :root {
-      --bg: #0b1120;
-      --card: #1e293b;
-      --text: #f8fafc;
-      --muted: #94a3b8;
-      --accent: #22c55e;
-      --border: #334155;
-      --warn: #f59e0b;
-      --err: #f87171;
-    }
+    :root { --bg:#0b1120; --card:#1e293b; --text:#f8fafc; --muted:#94a3b8; --accent:#22c55e; --border:#334155; --warn:#f59e0b; --err:#f87171; }
     * { box-sizing: border-box; }
-    body {
-      margin: 0;
-      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-      background: var(--bg);
-      color: var(--text);
-      padding: 20px;
-      line-height: 1.5;
-    }
-    .container {
-      max-width: 760px;
-      margin: 0 auto;
-    }
-    h1 { margin: 0 0 6px; font-size: 1.6rem; }
-    .subtitle { color: var(--muted); margin: 0 0 20px; font-size: 0.95rem; }
-    .card {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 14px;
-      padding: 18px;
-      margin-bottom: 16px;
-    }
-    .row {
-      display: flex;
-      gap: 10px;
-      flex-wrap: wrap;
-      align-items: center;
-    }
-    input, button {
-      padding: 10px 12px;
-      border-radius: 10px;
-      border: 1px solid var(--border);
-      background: #0f172a;
-      color: var(--text);
-      font-size: 0.95rem;
-    }
-    button {
-      background: var(--accent);
-      color: #052e16;
-      font-weight: 700;
-      border: none;
-      cursor: pointer;
-    }
-    button.secondary {
-      background: #334155;
-      color: var(--text);
-    }
-    ul {
-      list-style: none;
-      padding: 0;
-      margin: 10px 0 0;
-    }
-    li {
-      background: #0f172a;
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 10px 12px;
-      margin-bottom: 8px;
-      font-size: 0.92rem;
-    }
-    .msg { margin-top: 10px; font-size: 0.9rem; color: var(--warn); }
-    .err { color: var(--err); }
+    body { margin:0; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; background:var(--bg); color:var(--text); padding:20px; line-height:1.5; }
+    .container { max-width:760px; margin:0 auto; }
+    h1 { margin:0 0 6px; font-size:1.6rem; }
+    h2 { margin:0 0 8px; font-size:1.1rem; }
+    .subtitle { color:var(--muted); margin:0 0 20px; font-size:.95rem; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; padding:18px; margin-bottom:16px; }
+    .row { display:flex; gap:10px; flex-wrap:wrap; align-items:center; margin-top:10px; }
+    input, select, button { padding:10px 12px; border-radius:10px; border:1px solid var(--border); background:#0f172a; color:var(--text); font-size:.95rem; }
+    input { flex:1 1 150px; }
+    button { background:var(--accent); color:#052e16; font-weight:700; border:none; cursor:pointer; }
+    button.secondary { background:#334155; color:var(--text); }
+    button.danger { background:var(--err); color:#450a0a; }
+    ul { list-style:none; padding:0; margin:10px 0 0; }
+    li { background:#0f172a; border:1px solid var(--border); border-radius:10px; padding:10px 12px; margin-bottom:8px; font-size:.92rem; }
+    .meta { color:var(--muted); font-size:.85rem; }
+    .msg { margin-top:10px; font-size:.9rem; color:var(--warn); }
+    .err { color:var(--err); }
+    .hidden { display:none; }
   </style>
 </head>
 <body>
   <div class="container">
     <h1>IT-Hilfe Vaale – Helferbereich</h1>
-    <p class="subtitle">Übersicht über belegte Zeitfenster, Sperrzeiten und Tickets.</p>
+    <p class="subtitle">Sperrzeiten, Tickets und belegte Zeitfenster verwalten.</p>
 
-    <div class="card">
-      <strong>Helfer-Zugang (PIN)</strong>
-      <div class="row" style="margin-top: 10px;">
-        <input id="pinInput" type="password" placeholder="Helfer-PIN eingeben" />
-        <button id="unlockBtn" type="button">Freischalten</button>
+    <div class="card" id="loginCard">
+      <h2>Helfer-Login</h2>
+      <div class="row">
+        <input id="email" type="email" placeholder="E-Mail" autocomplete="username" />
+        <input id="password" type="password" placeholder="Passwort" autocomplete="current-password" />
+        <button id="loginBtn" type="button">Anmelden</button>
       </div>
-      <div class="msg" id="pinMsg">Solange die PIN nicht eingegeben ist, bleiben sensible Details ausgeblendet.</div>
+      <div class="msg" id="loginMsg"></div>
     </div>
 
-    <div id="helperContent" style="display: none;">
-      <div class="card">
-        <div class="row" style="justify-content: space-between;">
-          <strong>Belegte Zeitfenster (<code>bookedSlots</code>)</strong>
+    <div id="helperContent" class="hidden">
+      <div class="row" style="justify-content:space-between;margin:0 0 16px;">
+        <span class="meta" id="userInfo"></span>
+        <span>
           <button id="refreshBtn" type="button" class="secondary">Aktualisieren</button>
-        </div>
-        <ul id="slotsList"></ul>
+          <button id="logoutBtn" type="button" class="secondary">Abmelden</button>
+        </span>
       </div>
 
       <div class="card">
-        <strong>Gesperrte Zeiträume (<code>blockedPeriods</code>)</strong>
+        <h2>Sperrzeiten</h2>
+        <div class="row">
+          <input id="blockStart" type="date" />
+          <input id="blockEnd" type="date" />
+          <input id="blockReason" type="text" placeholder="Grund (optional)" />
+          <button id="blockAddBtn" type="button">Sperren</button>
+        </div>
+        <div class="meta" style="margin-top:6px;">Ein einzelner Tag: Enddatum leer lassen.</div>
+        <div class="msg" id="blockMsg"></div>
         <ul id="blockedList"></ul>
       </div>
 
       <div class="card">
-        <strong>Tickets & Buchungen (<code>tickets</code> / <code>bookings</code>)</strong>
-        <div class="msg" id="ticketsMsg">
-          Hinweis: Wenn <code>tickets</code> und <code>bookings</code> in den Firestore-Regeln auf <code>false</code> stehen, werden diese Sammlungen ohne Firebase-Auth blockiert.
-        </div>
+        <h2>Tickets</h2>
+        <div class="msg" id="ticketsMsg"></div>
         <ul id="ticketsList"></ul>
+      </div>
+
+      <div class="card">
+        <h2>Belegte Zeitfenster</h2>
+        <div class="msg" id="slotsMsg"></div>
+        <ul id="slotsList"></ul>
       </div>
     </div>
   </div>
 
   <script type="module">
     import { initializeApp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-app.js";
-    import {
-      getFirestore,
-      collection,
-      getDocs
-    } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
+    import { getAuth, signInWithEmailAndPassword, signOut, onAuthStateChanged } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-auth.js";
+    import { getFirestore, collection, getDocs, addDoc, deleteDoc, updateDoc, doc, serverTimestamp } from "https://www.gstatic.com/firebasejs/10.14.1/firebase-firestore.js";
 
     const firebaseConfig = {
       apiKey: "AIzaSyDLZ_RCyvd4XP3qwurX0WFc6Jotxb_-RK8",
@@ -134,67 +92,124 @@
       appId: ""
     };
 
-    const HELPER_PIN = "1234"; // Bei Bedarf anpassen
-
     const app = initializeApp(firebaseConfig);
+    const auth = getAuth(app);
     const db = getFirestore(app);
+    const $ = (id) => document.getElementById(id);
 
-    const pinInput = document.getElementById("pinInput");
-    const unlockBtn = document.getElementById("unlockBtn");
-    const pinMsg = document.getElementById("pinMsg");
-    const helperContent = document.getElementById("helperContent");
-    const refreshBtn = document.getElementById("refreshBtn");
-    const slotsList = document.getElementById("slotsList");
-    const blockedList = document.getElementById("blockedList");
-    const ticketsList = document.getElementById("ticketsList");
-    const ticketsMsg = document.getElementById("ticketsMsg");
+    function el(tag, text, cls) {
+      const e = document.createElement(tag);
+      if (text !== undefined) e.textContent = text;
+      if (cls) e.className = cls;
+      return e;
+    }
 
-    function renderList(el, docs, emptyText) {
-      el.innerHTML = "";
-      if (docs.length === 0) {
-        el.innerHTML = `<li>${emptyText}</li>`;
-        return;
-      }
-      docs.forEach(doc => {
-        const li = document.createElement("li");
-        li.textContent = JSON.stringify({ id: doc.id, ...doc.data() });
-        el.appendChild(li);
+    function fmt(d) {
+      const parts = [];
+      Object.entries(d).forEach(([k, v]) => {
+        if (k === "createdAt") return;
+        parts.push(k + ": " + v);
       });
+      return parts.join(" · ");
     }
 
-    async function loadAllData() {
-      try {
-        const [slotsSnap, blockedSnap] = await Promise.all([
-          getDocs(collection(db, "bookedSlots")),
-          getDocs(collection(db, "blockedPeriods"))
-        ]);
-        renderList(slotsList, slotsSnap.docs, "Keine belegten Zeitfenster vorhanden.");
-        renderList(blockedList, blockedSnap.docs, "Keine Sperrzeiten eingetragen.");
-      } catch (err) {
-        slotsList.innerHTML = `<li class="err">${err.message}</li>`;
-      }
-
-      try {
-        const ticketsSnap = await getDocs(collection(db, "tickets"));
-        ticketsMsg.textContent = "Tickets erfolgreich aus Firestore geladen:";
-        renderList(ticketsList, ticketsSnap.docs, "Keine Tickets vorhanden.");
-      } catch (err) {
-        ticketsMsg.innerHTML = `<span class="err">Tickets gesperrt (${err.message}) – passt zu deinen aktuellen Firestore-Regeln.</span>`;
-        ticketsList.innerHTML = "";
-      }
+    async function removeDoc(col, id, reload) {
+      if (!confirm("Wirklich löschen?")) return;
+      try { await deleteDoc(doc(db, col, id)); await reload(); }
+      catch (e) { alert("Fehler: " + e.message); }
     }
 
-    unlockBtn.addEventListener("click", () => {
-      if (pinInput.value.trim() === HELPER_PIN) {
-        pinMsg.textContent = "Helferansicht freigeschaltet.";
-        helperContent.style.display = "block";
-        loadAllData();
+    async function loadBlocked() {
+      const list = $("blockedList"); list.innerHTML = ""; $("blockMsg").textContent = "";
+      try {
+        const snap = await getDocs(collection(db, "blockedPeriods"));
+        if (snap.empty) list.appendChild(el("li", "Keine Sperrzeiten eingetragen."));
+        snap.docs.forEach(d => {
+          const data = d.data();
+          const li = el("li");
+          const range = data.startDate ? (data.startDate + (data.endDate && data.endDate !== data.startDate ? " bis " + data.endDate : "")) : (data.date || "?");
+          li.appendChild(el("div", range + (data.reason ? " – " + data.reason : "")));
+          const b = el("button", "Löschen", "danger"); b.type = "button"; b.style.marginTop = "8px";
+          b.onclick = () => removeDoc("blockedPeriods", d.id, loadBlocked);
+          li.appendChild(b); list.appendChild(li);
+        });
+      } catch (e) { $("blockMsg").innerHTML = ""; $("blockMsg").appendChild(el("span", e.message, "err")); }
+    }
+
+    async function loadTickets() {
+      const list = $("ticketsList"); list.innerHTML = ""; $("ticketsMsg").textContent = "";
+      try {
+        const snap = await getDocs(collection(db, "tickets"));
+        if (snap.empty) list.appendChild(el("li", "Keine Tickets vorhanden."));
+        const docs = snap.docs.slice().sort((a, b) => ((a.data().date || "") + (a.data().slot || "")).localeCompare((b.data().date || "") + (b.data().slot || "")));
+        docs.forEach(d => {
+          const t = d.data();
+          const li = el("li");
+          li.appendChild(el("strong", (t.date || "?") + " · " + (t.slot || "?") + " · " + (t.name || "")));
+          li.appendChild(el("div", "Kontakt: " + (t.contact || ""), "meta"));
+          li.appendChild(el("div", "Gerät: " + (t.device || "")));
+          li.appendChild(el("div", t.description || ""));
+          const row = el("div", undefined, "row");
+          const sel = el("select");
+          ["neu", "in Bearbeitung", "erledigt"].forEach(s => { const o = el("option", s); o.value = s; if ((t.status || "neu") === s) o.selected = true; sel.appendChild(o); });
+          sel.onchange = async () => { try { await updateDoc(doc(db, "tickets", d.id), { status: sel.value }); } catch (e) { alert("Fehler: " + e.message); } };
+          const del = el("button", "Löschen", "danger"); del.type = "button";
+          del.onclick = () => removeDoc("tickets", d.id, loadTickets);
+          row.appendChild(sel); row.appendChild(del); li.appendChild(row); list.appendChild(li);
+        });
+      } catch (e) { $("ticketsMsg").innerHTML = ""; $("ticketsMsg").appendChild(el("span", e.message, "err")); }
+    }
+
+    async function loadSlots() {
+      const list = $("slotsList"); list.innerHTML = ""; $("slotsMsg").textContent = "";
+      try {
+        const snap = await getDocs(collection(db, "bookedSlots"));
+        if (snap.empty) list.appendChild(el("li", "Keine belegten Zeitfenster vorhanden."));
+        const docs = snap.docs.slice().sort((a, b) => ((a.data().date || "") + (a.data().slot || "")).localeCompare((b.data().date || "") + (b.data().slot || "")));
+        docs.forEach(d => {
+          const s = d.data();
+          const li = el("li"); li.appendChild(el("div", (s.date || "?") + " · " + (s.slot || "?")));
+          const b = el("button", "Freigeben", "danger"); b.type = "button"; b.style.marginTop = "8px";
+          b.onclick = () => removeDoc("bookedSlots", d.id, loadSlots);
+          li.appendChild(b); list.appendChild(li);
+        });
+      } catch (e) { $("slotsMsg").innerHTML = ""; $("slotsMsg").appendChild(el("span", e.message, "err")); }
+    }
+
+    async function loadAll() { await Promise.all([loadBlocked(), loadTickets(), loadSlots()]); }
+
+    $("blockAddBtn").onclick = async () => {
+      const start = $("blockStart").value;
+      const end = $("blockEnd").value || start;
+      if (!start) { $("blockMsg").textContent = "Bitte mindestens ein Startdatum wählen."; return; }
+      if (end < start) { $("blockMsg").textContent = "Das Enddatum liegt vor dem Startdatum."; return; }
+      try {
+        await addDoc(collection(db, "blockedPeriods"), { startDate: start, endDate: end, reason: $("blockReason").value.trim(), createdAt: serverTimestamp() });
+        $("blockStart").value = ""; $("blockEnd").value = ""; $("blockReason").value = "";
+        await loadBlocked();
+      } catch (e) { $("blockMsg").innerHTML = ""; $("blockMsg").appendChild(el("span", e.message, "err")); }
+    };
+
+    $("loginBtn").onclick = async () => {
+      $("loginMsg").textContent = "";
+      try { await signInWithEmailAndPassword(auth, $("email").value.trim(), $("password").value); }
+      catch (e) { $("loginMsg").innerHTML = ""; $("loginMsg").appendChild(el("span", "Anmeldung fehlgeschlagen: " + e.message, "err")); }
+    };
+    $("logoutBtn").onclick = () => signOut(auth);
+    $("refreshBtn").onclick = loadAll;
+
+    onAuthStateChanged(auth, (user) => {
+      if (user) {
+        $("loginCard").classList.add("hidden");
+        $("helperContent").classList.remove("hidden");
+        $("userInfo").textContent = "Angemeldet als " + user.email;
+        loadAll();
       } else {
-        pinMsg.innerHTML = `<span class="err">Falsche PIN.</span>`;
+        $("loginCard").classList.remove("hidden");
+        $("helperContent").classList.add("hidden");
+        $("password").value = "";
       }
     });
-
-    refreshBtn.addEventListener("click", loadAllData);
   </script>
 </body>
 </html>
